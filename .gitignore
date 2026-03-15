@@ -1,3 +1,10 @@
+# Project-specific
+data/browser-profiles/*
+!data/browser-profiles/.gitkeep
+data/artifacts/*
+!data/artifacts/.gitkeep
+node_modules/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

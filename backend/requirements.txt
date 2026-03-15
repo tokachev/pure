@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg[binary]
+alembic
+pydantic
+pydantic-settings
+httpx
+apscheduler
+playwright
+python-telegram-bot
+orjson
+tenacity

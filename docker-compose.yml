@@ -1,0 +1,112 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16
+    container_name: dating_copilot_db
+    environment:
+      POSTGRES_DB: dating_copilot
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d dating_copilot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dating_copilot_api
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: postgresql+psycopg://app:app@db:5432/dating_copilot
+      BROWSER_PROFILE_ROOT: /app/browser-profiles
+      ARTIFACT_ROOT: /app/artifacts
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: http://ollama:11434
+      MODEL_SUMMARY: ${MODEL_SUMMARY:-qwen2.5:7b}
+      MODEL_DRAFT: ${MODEL_DRAFT:-qwen2.5:7b}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./data/browser-profiles:/app/browser-profiles
+      - ./data/artifacts:/app/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dating_copilot_worker
+    command: ["python", "-m", "app.worker"]
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: postgresql+psycopg://app:app@db:5432/dating_copilot
+      BROWSER_PROFILE_ROOT: /app/browser-profiles
+      ARTIFACT_ROOT: /app/artifacts
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: http://ollama:11434
+      MODEL_SUMMARY: ${MODEL_SUMMARY:-qwen2.5:7b}
+      MODEL_DRAFT: ${MODEL_DRAFT:-qwen2.5:7b}
+    volumes:
+      - ./backend:/app
+      - ./data/browser-profiles:/app/browser-profiles
+      - ./data/artifacts:/app/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dating_copilot_scheduler
+    command: ["python", "-m", "app.scheduler"]
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: postgresql+psycopg://app:app@db:5432/dating_copilot
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: dating_copilot_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: dating_copilot_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    profiles: ["local-llm"]
+
+volumes:
+  postgres_data:
+  ollama_data:
